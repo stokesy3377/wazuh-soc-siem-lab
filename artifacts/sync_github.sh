@@ -19,6 +19,13 @@ PATTERNS="$AWS_ACCOUNT|$ADMIN_IP|$WAZUH_PW|$API_PW"
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail "not inside a git repository"
 git remote get-url origin >/dev/null 2>&1 || fail "remote 'origin' is not configured"
 
+# --- 0. identity guard: commits must belong to the repo owner ---
+EXPECTED_NAME="stokesy3377"
+EXPECTED_EMAIL="124691649+stokesy3377@users.noreply.github.com"
+git config user.name "$EXPECTED_NAME"
+git config user.email "$EXPECTED_EMAIL"
+log "commit identity enforced: $EXPECTED_NAME <$EXPECTED_EMAIL>"
+
 # --- 1. redaction guard: raw values must never appear in tracked text ---
 if git grep -nEI "$PATTERNS" -- . ':!screenshots' 2>/dev/null; then
     fail "raw sensitive value detected above; redact before syncing"
