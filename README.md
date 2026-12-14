@@ -2,6 +2,10 @@
 
 Everything used to build, harden, attack and document the AWS Wazuh 4.14 lab.
 
+**Endpoints:** `001 backend-sim` (Ubuntu 24.04.5, `172.31.8.51`) and
+`002 meet_ranga_kali` (Kali GNU/Linux 2026.3, remote workstation) both report to
+`https://soc-mranga.cloud-ip.cc`.
+
 ```
 ~/soc-lab/
 ├── LAB_REPORT.md              # executive deliverable (start here)
@@ -12,7 +16,7 @@ Everything used to build, harden, attack and document the AWS Wazuh 4.14 lab.
 ├── wazuh-install-files.tar    # generated certs/keys/passwords
 ├── .venv/                     # Playwright + Chromium capture env
 ├── .auth.json                 # dashboard session state (transient)
-├── screenshots/               # 01..06 evidence captures (1920x1080)
+├── screenshots/               # 01..08 evidence captures (1920x1080)
 ├── logs/                      # wazuh-install.log
 └── artifacts/
     ├── shot.py                # Playwright dashboard screenshot helper
@@ -39,6 +43,18 @@ Everything used to build, harden, attack and document the AWS Wazuh 4.14 lab.
 4. **backend-sim**: `harden.sh` → SCA before/after; `attack.sh`; `bruteforce.sh`.
 5. **soc-siem**: `.venv/bin/python artifacts/shot.py --url ... --out ...`.
 
+## Remote agent over SSH (Kali workstation)
+
+Corporate guest Wi-Fi rewrote non-standard TLS on port 1515 (`SSL error (5)`,
+`write:errno=104`). The workstation tunnels both agent ports over SSH so no inbound
+`1514/1515` is exposed:
+
+```bash
+ssh -L 1514:127.0.0.1:1514 -L 1515:127.0.0.1:1515 ubuntu@13.201.15.97
+```
+
+The manager then sees the peer as `127.0.0.1`, which is why agent `002` shows that IP.
+
 ## Gotchas discovered (worth knowing for the write-up)
 
 - `active-response` blocks must live in the first `<ossec_config>` block, and the
@@ -48,6 +64,7 @@ Everything used to build, harden, attack and document the AWS Wazuh 4.14 lab.
 - The agent only executes AR commands listed in its own
   `/var/ossec/etc/shared/ar.conf`; push/force a sync before testing.
 - Agent `systemd` unit is installed disabled; `systemctl enable --now wazuh-agent`.
+- A tunnelled agent reports `127.0.0.1`; keep the SSH tunnel up for keepalives.
 - Ubuntu 26.04 is supported by the 4.14 installer (verified in its distro list).
 - Vulnerability feed is ~14 GB and takes ~85 min to unpack on 2 vCPU; don't restart the manager
   mid-download.

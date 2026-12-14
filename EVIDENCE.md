@@ -119,6 +119,43 @@ $ sudo certbot renew --dry-run
 Congratulations, all simulated renewals succeeded
 ```
 
+## 5d. Second endpoint — agent 002 `meet_ranga_kali`
+
+```
+$ sudo /var/ossec/bin/agent_control -l
+   ID: 002, Name: meet_ranga_kali, IP: any, Active
+
+$ curl /agents?agents_list=002&select=...
+  name: meet_ranga_kali | id: 002 | status: active | ip: 127.0.0.1
+  version: Wazuh v4.14.11 | group: default
+  os: { name: Kali GNU/Linux, version: 2026.3, platform: kali, arch: x86_64 }
+  dateAdd: 2026-12-14T11:35:01Z | lastKeepAlive: 2026-12-14T12:19:42Z
+
+$ curl /sca/002
+  policy: CIS Distribution Independent Linux Benchmark v2.0.0
+  pass: 94  fail: 90  invalid: 6  score: 51%  end_scan: 2026-12-14T11:36:19Z
+
+$ curl /syscollector/002/{packages,processes,ports,netiface}
+  packages total: 3,982 | processes: 311 | ports: 23 | interface: wlan0 (up)
+  hardware: AMD Ryzen 3 5300U, 8 cores, 7,434,508 KB RAM (~40% used)
+  kernel: 7.0.12+kali-amd64 (Kali 7.0.12-2kali1, 2026-06-18)
+
+$ indexer: wazuh-states-vulnerabilities-soc-siem, agent.id:002
+  total: 2  (High 1, Medium 1)
+  CVE-2026-106443  High    8.8  weasyprint 69.0
+  CVE-2026-55073   Medium  6.2  weasyprint 69.0
+```
+
+Tunnel (why the agent reports `127.0.0.1`):
+
+```
+client$ ssh -L 1514:127.0.0.1:1514 -L 1515:127.0.0.1:1515 ubuntu@13.201.15.97
+# corporate guest Wi-Fi TLS rewriting broke direct 1515 handshakes:
+#   SSL error (5) / write:errno=104
+```
+
+Evidence screenshot: `screenshots/08_two_endpoints_active.png` — Endpoints summary `Active (2)`.
+
 ## 6. Reproduce
 
 ```bash

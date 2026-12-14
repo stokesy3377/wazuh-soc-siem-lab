@@ -14,11 +14,12 @@
 
 A production‑shaped SIEM/XDR mini‑SOC was deployed on AWS in a single focused sprint and validated with real traffic:
 
-- **Wazuh 4.14.11** all‑in‑one (manager, indexer, dashboard) on `soc-siem`, with one enrolled Linux endpoint (`backend-sim`, Ubuntu 24.04.5 LTS) over the private VPC.
+- **Wazuh 4.14.11** all‑in‑one (manager, indexer, dashboard) on `soc-siem`, with **two enrolled endpoints**: `backend-sim` (Ubuntu 24.04.5 LTS, private VPC) and `meet_ranga_kali` (Kali GNU/Linux 2026.3, remote security workstation tunneled over SSH).
 - **CIS Ubuntu 24.04 hardening** raised the configuration‑assessment score from **51 % → 57 %** (+29 checks passed, invalid/unevaluable checks cut from 42 → 16) with SSH access continuously preserved.
 - **Detection engineering** produced real, high‑severity alerts for file‑integrity attacks and malware: 15‑file AES‑256 “ransomware” burst (MITRE **T1486/T1485**) and a YARA EICAR match (**T1204/T1486**), plus SSH brute force (**T1110**).
 - **Automated incident response** blocked the brute‑force source with `firewall-drop` **2 seconds** after rule `5763` fired, and auto‑released the block at the 10‑minute timeout.
-- **Vulnerability Detection** completed against the live CTI feed: **4,822 CVE matches** on the endpoint (30 Critical, 894 High, 1,330 Medium, 298 Low), dominated by the AWS kernel packages.
+- **Vulnerability Detection** completed against the live CTI feed: **4,822 CVE matches** on `backend-sim` (30 Critical, 894 High, 1,330 Medium, 298 Low), dominated by the AWS kernel packages; the Kali workstation scored **2** (1 High, 1 Medium).
+- **Multi‑endpoint onboarding:** a remote Kali 2026.3 security workstation (`meet_ranga_kali`) reports into the same manager over an SSH tunnel, with live SCA, CVE and IT‑Hygiene data (screenshot `08`).
 - **No fabricated data**: every number in this report was produced by real packets, real file events, real YARA scans, and the live Wazuh rule engine.
 
 ---
@@ -38,16 +39,42 @@ A production‑shaped SIEM/XDR mini‑SOC was deployed on AWS in a single focuse
 │  │ • FIM (realtime) + YARA    │        │ • OpenSearch indexer      │  │
 │  │ • Active Response executor │        │ • Wazuh dashboard :443    │  │
 │  │ • CIS hardened + UFW       │        │ • Playwright capture host │  │
-│  └────────────────────────────┘        └───────────────────────────┘  │
-└───────────────────────────────────────────────────────────────────────┘
+│  └────────────────────────────┘        └─────────────▲─────────────┘  │
+└───────────────────────────────────────────────────────┼───────────────┘
+                                                        │ SSH 22
+                                       ┌────────────────┴───────────────┐
+                                       │ meet_ranga_kali (agent 002)    │
+                                       │ Kali GNU/Linux 2026.3          │
+                                       │ • corporate guest Wi‑Fi        │
+                                       │ • SSH tunnel:                  │
+                                       │   -L 1514:127.0.0.1:1514       │
+                                       │   -L 1515:127.0.0.1:1515       │
+                                       │ • reports as 127.0.0.1         │
+                                       └────────────────────────────────┘
 ```
 
 | Node | Role | Instance | OS | Private IP | Public IP |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `soc-siem` | Manager + indexer + dashboard | `i-0e714813021db9ceb` (m7i-flex.large, 2 vCPU / 8 GiB / 50 GiB gp3) | Ubuntu 26.04.1 LTS | `172.31.44.68` | `13.201.15.97` |
-| `backend-sim` | Monitored endpoint | `i-0472a4fff4dff079e` (t3.micro, 1 GiB / 20 GiB gp3) | Ubuntu 24.04.5 LTS | `172.31.8.51` | `13.233.31.52` |
+| `backend-sim` | Monitored cloud endpoint | `i-0472a4fff4dff079e` (t3.micro, 1 GiB / 20 GiB gp3) | Ubuntu 24.04.5 LTS | `172.31.8.51` | `13.233.31.52` |
+| `meet_ranga_kali` | Remote security workstation | physical laptop (agent `002`, no EC2) | Kali GNU/Linux 2026.3 | n/a | reports as `127.0.0.1` via tunnel |
 
 Security groups were tightened to least privilege before the build: dashboard/SSH only from the admin `/32`; agent ports `1514/1515` only from `backend-sim`’s private IP.
+
+### Secure SSH‑tunneled telemetry (agent `002`)
+
+The corporate guest Wi‑Fi rewrote non‑standard TLS handshakes on port `1515`
+(`SSL error (5)` then `write:errno=104`), so the Kali agent could not enrol directly.
+Instead of exposing `1514`/`1515` to the internet, the workstation opens an SSH tunnel to
+the manager over TCP `22`:
+
+```bash
+ssh -L 1514:127.0.0.1:1514 -L 1515:127.0.0.1:1515 ubuntu@13.201.15.97
+```
+
+The agent then talks to `127.0.0.1:1514/1515`, traversing the tunnel; the manager sees the
+peer as loopback and the dashboard therefore lists `meet_ranga_kali` with IP `127.0.0.1`.
+No new inbound firewall rules were required.
 
 ### AWS cost governance
 - Full account audit completed before the sprint: deleted orphaned RDS databases, pruned obsolete EBS snapshots/volumes, archived `Phishing-Gaurd-Server` to an AMI and terminated it, and moved `punchout-reminder` to T3 **Standard** CPU credit mode.
@@ -62,6 +89,7 @@ Security groups were tightened to least privilege before the build: dashboard/SS
 | Wazuh 4.14.11 assisted install (`-a`) on `soc-siem` | manager, indexer, dashboard, filebeat all `active` | 07:04:26 → 07:12:03 |
 | Dashboard on `https://127.0.0.1` | HTTP 302 → `/app/login`, logged in as `admin` | 07:12 |
 | Agent `001 backend-sim` enrolled over private VPC | **Active** | 07:09:14 |
+| Agent `002 meet_ranga_kali` enrolled via SSH tunnel | **Active** (Kali 2026.3, reports as `127.0.0.1`) | 11:35:01 |
 | Wazuh APT repo pinned (upgrades disabled) | repo line commented, `apt update` clean | 07:12 |
 | Credentials | `~/soc-lab/wazuh-creds.txt` (0600) | 07:13 |
 
@@ -97,11 +125,32 @@ The score jump understates the security change: 26 checks that were previously *
 
 ---
 
+## 4b. Second endpoint — `meet_ranga_kali` (Kali GNU/Linux 2026.3)
+
+Live from the manager/indexer at capture time:
+
+| Metric | Value |
+| :--- | :--- |
+| Agent | **002** `meet_ranga_kali` — **active**, Wazuh **v4.14.11**, group `default` |
+| Reported IP | `127.0.0.1` (SSH‑tunnelled telemetry — see §2) |
+| Enrolled / last keepalive | 2026‑12‑14 11:35:01Z / 2026‑12‑14 12:19:42Z |
+| OS | Kali GNU/Linux **2026.3** (`kali-rolling`), kernel `7.0.12+kali-amd64`, x86_64 |
+| Hardware | AMD Ryzen 3 5300U (8 cores), 7.4 GiB RAM (~40 % used) |
+| **SCA** | *CIS Distribution Independent Linux Benchmark v2.0.0* — **51 %**, 94 passed / 90 failed / 6 not applicable (scan 11:36:19Z) |
+| **Vulnerability Detection** | **2 matches**: 1 **High** `CVE-2026-106443` (8.8), 1 **Medium** `CVE-2026-55073` (6.2) — both in `weasyprint 69.0` |
+| **IT Hygiene / Syscollector** | **3,982 packages**, **311 processes**, **23 listening ports**, interface `wlan0` |
+
+The workstation proves the solution works off‑VPC: a roaming endpoint with its own OS family,
+its own CIS policy, and its own CVE inventory is onboarded without exposing agent ports.
+
+---
+
 ## 5. Vulnerability Detection
 
-- Wazuh Vulnerability Detection is enabled with the CTI content feed (`index-status: yes`), covering both agents’ package inventories (666 packages collected from `backend-sim` by Syscollector).
+- Wazuh Vulnerability Detection is enabled with the CTI content feed (`index-status: yes`), covering both endpoints’ inventories: **666 packages** from `backend-sim` and **3,982 packages** from `meet_ranga_kali` (Syscollector).
 - The 4.14 scanner builds a local RocksDB CVE corpus; the initial feed is **~14 GB on disk** and took roughly **85 minutes** to build on this 2 vCPU manager (partly because manager reloads during configuration restarted it). This is a one‑off cost; later updates are incremental (`feed-update-interval: 60m`) and the feed is excluded from backup copies.
 - **Findings (backend‑sim, agent 001): 4,822 CVE matches** — **30 Critical**, **894 High**, **1,330 Medium**, **298 Low**, plus 2,270 awaiting full evaluation.
+- **Findings (meet_ranga_kali, agent 002): 2 CVE matches** — 1 High (`CVE-2026-106443`, 8.8) and 1 Medium (`CVE-2026-55073`, 6.2), both in `weasyprint 69.0`.
 - Concentration: the AWS kernel packages dominate — `linux-image-7.0.0-1021-aws` (2,528) and `linux-aws` (2,294). This is expected for a public cloud kernel image, whose bundled modules carry long historical CVE tails in the upstream feed. No packages were installed or downgraded to inflate findings — the corpus and inventory are untouched.
 ---
 
@@ -189,6 +238,7 @@ The MITRE dashboard, filtered to the lab rules, shows Impact dominant with Crede
 | `05_fim_yara_alerts.png` | Threat Hunting → Events, filtered to `100500/100501/100502/100510/5760/5763` — 35 hits |
 | `06_mitre_attack.png` | MITRE ATT&CK dashboard filtered to lab rules — Impact / Credential Access / Execution |
 | `07_https_public.png` | Dashboard over public HTTPS `https://soc-mranga.cloud-ip.cc` with valid Let's Encrypt cert (address bar + padlock + overview) |
+| `08_two_endpoints_active.png` | Endpoints summary — **Active (2)**: `001 backend-sim` (Ubuntu 24.04.5) and `002 meet_ranga_kali` (Kali 2026.3, `127.0.0.1` tunnel) |
 
 Supporting artifacts: `~/soc-lab/wazuh-creds.txt` (0600), `~/soc-lab/logs/`, `~/soc-lab/artifacts/` (all scripts/configs used), `~/soc-lab/wazuh-install-files.tar`.
 
