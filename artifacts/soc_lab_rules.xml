@@ -1,0 +1,51 @@
+<!--
+  Wazuh SOC lab - custom decoding + rules
+  Deployed on soc-siem at /var/ossec/etc/rules/soc_lab_rules.xml
+-->
+<group name="soc_lab,">
+
+  <!-- FIM: possible ransomware encryption (files renamed to .locked) -->
+  <rule id="100500" level="12">
+    <if_sid>550</if_sid>
+    <field name="file">\.locked$</field>
+    <description>Possible ransomware encryption (MITRE T1486): file renamed to $(file)</description>
+    <mitre>
+      <id>T1486</id>
+    </mitre>
+    <group>ransomware,fim,</group>
+  </rule>
+
+  <!-- FIM: burst of .locked files = active encryption run -->
+  <rule id="100501" level="13" frequency="5" timeframe="90">
+    <if_matched_sid>100500</if_matched_sid>
+    <description>Ransomware encryption burst: 5+ files renamed to .locked within 90s</description>
+    <mitre>
+      <id>T1486</id>
+    </mitre>
+    <group>ransomware,fim,</group>
+  </rule>
+
+  <!-- FIM: files deleted in the monitored ransomware test directory -->
+  <rule id="100502" level="10">
+    <if_sid>553</if_sid>
+    <field name="file">/tmp/ransom-test/</field>
+    <description>Mass deletion inside ransomware test directory (MITRE T1485/T1486): $(file)</description>
+    <mitre>
+      <id>T1485</id>
+    </mitre>
+    <group>ransomware,fim,</group>
+  </rule>
+
+  <!-- YARA match forwarded by the agent's Active Response script (tag yara-detect) -->
+  <rule id="100510" level="12">
+    <decoded_as>yara-detect</decoded_as>
+    <match>yara_match</match>
+    <description>YARA malware signature detected: $(rule) in $(file)</description>
+    <mitre>
+      <id>T1204</id>
+      <id>T1486</id>
+    </mitre>
+    <group>malware,yara,</group>
+  </rule>
+
+</group>

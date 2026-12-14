@@ -1,0 +1,12 @@
+<!--
+  Wazuh SOC lab - custom decoders
+  Deployed on soc-siem at /var/ossec/etc/decoders/soc_lab_decoders.xml
+
+  Matches agent syslog lines produced by:
+    logger -t yara-detect -p auth.warning "yara_match file=/path rule=NAME"
+-->
+<decoder name="yara-detect">
+  <program_name>^yara-detect$</program_name>
+  <regex>yara_match file=(\S+) rule=(\S+)</regex>
+  <order>file,rule</order>
+</decoder>

@@ -1,0 +1,28 @@
+# --- credentials & secrets (never commit) ---
+wazuh-creds.txt
+wazuh-install-files.tar
+wazuh-install.sh
+.api_token
+.auth.json
+.env
+.env.*
+*.pem
+*.ppk
+*.key
+*.ini
+*.tar
+*.tar.gz
+*.tgz
+
+# --- environment & runtime ---
+.venv/
+logs/
+backups/
+__pycache__/
+*.pyc
+*.log
+
+# --- OS / editor noise ---
+.DS_Store
+Thumbs.db
+*.swp
