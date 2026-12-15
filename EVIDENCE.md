@@ -97,7 +97,7 @@ feed     ~14 GB RocksDB corpus built in ~85 min on 2 vCPU
 
 ```
 $ getent hosts soc-mranga.cloud-ip.cc
-13.201.15.97    soc-mranga.cloud-ip.cc
+13.205.154.117    soc-mranga.cloud-ip.cc
 
 $ curl -I --resolve soc-mranga.cloud-ip.cc:443:127.0.0.1 https://soc-mranga.cloud-ip.cc
 HTTP/1.1 302 Found
@@ -149,7 +149,7 @@ $ indexer: wazuh-states-vulnerabilities-soc-siem, agent.id:002
 Tunnel (why the agent reports `127.0.0.1`):
 
 ```
-client$ ssh -L 1514:127.0.0.1:1514 -L 1515:127.0.0.1:1515 ubuntu@13.201.15.97
+client$ ssh -L 1514:127.0.0.1:1514 -L 1515:127.0.0.1:1515 ubuntu@soc-mranga.cloud-ip.cc
 # corporate guest Wi-Fi TLS rewriting broke direct 1515 handshakes:
 #   SSL error (5) / write:errno=104
 ```

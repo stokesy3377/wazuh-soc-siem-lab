@@ -55,7 +55,7 @@ A production‑shaped SIEM/XDR mini‑SOC was deployed on AWS in a single focuse
 
 | Node | Role | Instance | OS | Private IP | Public IP |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `soc-siem` | Manager + indexer + dashboard | `i-0e714813021db9ceb` (m7i-flex.large, 2 vCPU / 8 GiB / 50 GiB gp3) | Ubuntu 26.04.1 LTS | `172.31.44.68` | `13.201.15.97` |
+| `soc-siem` | Manager + indexer + dashboard | `i-0e714813021db9ceb` (m7i-flex.large, 2 vCPU / 8 GiB / 50 GiB gp3) | Ubuntu 26.04.1 LTS | `172.31.44.68` | `13.205.154.117` (Elastic IP) |
 | `backend-sim` | Monitored cloud endpoint | `i-0472a4fff4dff079e` (t3.micro, 1 GiB / 20 GiB gp3) | Ubuntu 24.04.5 LTS | `172.31.8.51` | `13.233.31.52` |
 | `meet_ranga_kali` | Remote security workstation | physical laptop (agent `002`, no EC2) | Kali GNU/Linux 2026.3 | n/a | reports as `127.0.0.1` via tunnel |
 
@@ -69,7 +69,7 @@ Instead of exposing `1514`/`1515` to the internet, the workstation opens an SSH 
 the manager over TCP `22`:
 
 ```bash
-ssh -L 1514:127.0.0.1:1514 -L 1515:127.0.0.1:1515 ubuntu@13.201.15.97
+ssh -L 1514:127.0.0.1:1514 -L 1515:127.0.0.1:1515 ubuntu@soc-mranga.cloud-ip.cc
 ```
 
 The agent then talks to `127.0.0.1:1514/1515`, traversing the tunnel; the manager sees the
@@ -96,7 +96,7 @@ No new inbound firewall rules were required.
 Installed versions: **Wazuh manager/indexer/dashboard 4.14.11‑1**, agent **4.14.11‑1**, YARA **4.5.0**.
 
 ### Public HTTPS (Let's Encrypt)
-- DNS: `soc-mranga.cloud-ip.cc → 13.201.15.97` (cloud-ip.cc dynamic DNS).
+- DNS: `soc-mranga.cloud-ip.cc → 13.205.154.117` (ClouDNS dynamic DNS, static AWS Elastic IP).
 - Certificate: **Let's Encrypt**, CN `soc-mranga.cloud-ip.cc`, valid **14 Dec 2026 → 14 Mar 2027**, issued via HTTP‑01 standalone (`certbot 4.0.0`).
 - The dashboard serves the public chain from `/etc/wazuh-dashboard/certs/dashboard-public.pem` and `dashboard-public-key.pem` (owner `wazuh-dashboard`, mode `0440`); the internal `root-ca.pem`/`wazuh-dashboard*.pem` were left untouched.
 - `curl --resolve … https://soc-mranga.cloud-ip.cc` (no `-k`) returns **302 → /app/login** with `ssl_verify_result=0`; `openssl s_client` reports **Verify return code: 0 (ok)**.

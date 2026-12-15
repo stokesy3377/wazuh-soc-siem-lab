@@ -50,7 +50,7 @@ Corporate guest Wi-Fi rewrote non-standard TLS on port 1515 (`SSL error (5)`,
 `1514/1515` is exposed:
 
 ```bash
-ssh -L 1514:127.0.0.1:1514 -L 1515:127.0.0.1:1515 ubuntu@13.201.15.97
+ssh -L 1514:127.0.0.1:1514 -L 1515:127.0.0.1:1515 ubuntu@soc-mranga.cloud-ip.cc
 ```
 
 The manager then sees the peer as `127.0.0.1`, which is why agent `002` shows that IP.
